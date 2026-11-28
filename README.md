@@ -8,7 +8,7 @@ and manage your OpenClaw connection without working in a terminal every day. The
 Ollama and an existing OpenClaw installation in WSL Ubuntu through a guided,
 plain-language desktop interface.
 
-![OpenClaw Desktop overview with a connected local assistant](docs/screenshots/overview.png)
+![Complete local Qwen conversation with an attached CSV, a completed file read, a results table, and a follow-up](docs/screenshots/conversation.png)
 
 ![Stock data dashboard with a real daily dataset and an enabled collection schedule](docs/screenshots/stocks.png)
 
@@ -24,7 +24,7 @@ plain-language desktop interface.
 4. **Start a conversation or choose a file.** Use **Conversations** for questions
    and **Files & folders** to attach documents or configure folder guidance.
 
-![A real connection test answered by the local model](docs/screenshots/conversation.png)
+The conversation above runs through OpenClaw and Ollama on Windows. It reads a sample warehouse CSV and follows up on the calculated late-order rate in the same conversation. See [run progress](docs/screenshots/working.png) and [Windows dictation](docs/screenshots/voice-input.png).
 
 ## What works today
 
@@ -35,6 +35,8 @@ plain-language desktop interface.
 - An overview with clear starting points for file questions and research requests.
 - Local assistant conversations, saved history, inline renaming, and Markdown/PDF
   export. Failed sends keep the draft so you can retry.
+- Voice input through the Windows speech engine. It adds a recognized phrase to
+  your current draft and uses your installed speech language and microphone.
 - File attachments and configurable Windows folder guidance, translated to WSL
   paths. File and web capabilities depend on your OpenClaw tools and model.
 - A connection page that explains the desktop, Ollama, and OpenClaw separately,
