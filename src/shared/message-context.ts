@@ -59,7 +59,7 @@ function extractBlock(content: string, open: string, close: string): { stripped:
   return { stripped, block };
 }
 
-export function splitDesktopContext(content: string): { userText: string; thinkingText: string } {
+export function splitDesktopContext(content: string) {
   let userText = content;
   const thinkingParts: string[] = [];
   const fileAccess = extractBlock(userText, FILE_ACCESS_OPEN, FILE_ACCESS_CLOSE);
@@ -72,7 +72,11 @@ export function splitDesktopContext(content: string): { userText: string; thinki
   if (attachments.block) {
     thinkingParts.push(attachments.block);
   }
-  return { userText: userText.trim(), thinkingText: thinkingParts.join("\n\n").trim() };
+  const files = attachments.block.split("\n").flatMap((line) => {
+    const entry = /^- (.+?): (.*)$/.exec(line);
+    return entry ? [{ name: entry[1], wslPath: entry[2] || undefined }] : [];
+  });
+  return { userText: userText.trim(), thinkingText: thinkingParts.join("\n\n").trim(), files };
 }
 
 export function buildWireMessage(userMessage: string, context: string): string {

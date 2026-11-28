@@ -28,6 +28,7 @@ async function fixture(rejectHandshake = false) {
     thinking: "brief",
   };
   let connections = 0;
+  const abortRequests: unknown[] = [];
   server.on("connection", (socket) => {
     connections++;
     socket.send(
@@ -56,6 +57,10 @@ async function fixture(rejectHandshake = false) {
               : { payload: { policy: { tickIntervalMs: 60000 } } }),
           }),
         );
+      } else if (frame.method === "chat.abort") {
+        abortRequests.push(frame.params);
+        socket.send(JSON.stringify({ type: "event", event: "chat", payload: { ...frame.params, state: "aborted" } }));
+        socket.send(JSON.stringify({ type: "res", id: frame.id, ok: true, payload: { aborted: true } }));
       } else {
         socket.send(
           JSON.stringify({
@@ -71,6 +76,7 @@ async function fixture(rejectHandshake = false) {
   const client = new GatewayClient({ userData, settings });
   return {
     client,
+    abortRequests,
     get connections() {
       return connections;
     },
@@ -143,6 +149,23 @@ test("keeps an actionable authentication error after the socket closes", async (
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.equal(f.client.getStatus().state, "error");
     assert.match(f.client.getStatus().detail ?? "", /Access token is invalid/);
+  } finally {
+    await f.close();
+  }
+});
+
+test("sends the supported abort parameters and leaves a finished run cleared", async () => {
+  const f = await fixture();
+  try {
+    const connected = waitFor(f.client, "idle");
+    f.client.start();
+    await connected;
+    const sessionKey = "agent:main:example";
+    const { runId } = await f.client.sendChat({ sessionKey, message: "Example", thinking: "brief" });
+    assert.equal((await f.client.cancelRun({ sessionKey, runId })).ok, true);
+    assert.deepEqual(f.abortRequests, [{ sessionKey, runId }]);
+    assert.equal(f.client.getStatus().state, "idle");
+    assert.equal(f.client.getStatus().activeRun, undefined);
   } finally {
     await f.close();
   }

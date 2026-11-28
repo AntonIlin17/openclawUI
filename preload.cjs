@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
 const api = {
   getStockState: () => ipcRenderer.invoke("stocks:state"),
@@ -33,7 +33,8 @@ const api = {
   chooseAttachmentFiles: () => ipcRenderer.invoke("files:choose"),
   orientOpenClaw: (paths) => ipcRenderer.invoke("openclaw:orient", paths),
   exportConversation: (input) => ipcRenderer.invoke("conversation:export", input),
-  resolveDroppedFiles: (paths) => ipcRenderer.invoke("files:resolve", paths),
+  resolveDroppedFiles: (files) => ipcRenderer.invoke("files:resolve", files.map((file) => webUtils.getPathForFile(file)).filter(Boolean)),
+  dictate: () => ipcRenderer.invoke("voice:dictate"),
   tailLogs: (limit) => ipcRenderer.invoke("logs:tail", limit),
   openLogsFolder: () => ipcRenderer.invoke("logs:open-folder"),
   openLogFile: () => ipcRenderer.invoke("logs:open-file"),

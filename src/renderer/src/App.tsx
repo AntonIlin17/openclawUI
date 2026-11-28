@@ -487,6 +487,7 @@ function App() {
                         sessionKey: activeRun.sessionKey,
                         runId: activeRun.runId,
                       })
+                      .then((result) => { if (!result.ok) setError(result.message ?? "Couldn’t stop this run."); })
                       .catch((e) => setError(errorText(e)));
                 }}
               />

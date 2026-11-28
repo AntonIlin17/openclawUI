@@ -31,6 +31,7 @@ import {
   windowsPathToWsl,
 } from "./wsl.js";
 import { exportConversation } from "./export.js";
+import { dictateWindows } from "./voice.js";
 import type {
   ActiveRunStatus,
   AgentSummary,
@@ -294,22 +295,15 @@ function ingestGatewayEvent(event: GatewayEventFrame): void {
         upsertModelThinking(messages, payload.runId, modelThinking);
       }
     }
-    if (payload.state === "delta") {
-      const text = extractText(payload.message) || payload.deltaText || "";
-      const existing = messages.find((item) => item.runId === payload.runId && item.role === "assistant");
-      if (existing) {
-        existing.content = text || existing.content;
-      } else {
-        messages.push({ id: `assistant-${payload.runId}`, role: "assistant", content: text, runId: payload.runId, createdAt: Date.now() });
-      }
-    }
-    if (payload.state === "final") {
-      const text = extractText(payload.message) || payload.errorMessage || "";
-      const existing = messages.find((item) => item.runId === payload.runId && item.role === "assistant");
-      if (existing) {
-        existing.content = text || existing.content;
-      } else {
-        messages.push({ id: `assistant-${payload.runId}`, role: "assistant", content: text, runId: payload.runId, createdAt: Date.now() });
+    if (payload.state === "delta" || payload.state === "final") {
+      const text = extractText(payload.message) || payload.deltaText || payload.errorMessage || "";
+      if (text.trim()) {
+        const existing = messages.find((item) => item.runId === payload.runId && item.role === "assistant");
+        if (existing) {
+          existing.content = text;
+        } else {
+          messages.push({ id: `assistant-${payload.runId}`, role: "assistant", content: text, runId: payload.runId, createdAt: Date.now() });
+        }
       }
     }
     memoryMessages.set(payload.sessionKey, messages);
@@ -492,7 +486,7 @@ function registerIpc(): void {
     return normalizeSession(await createConversationSession(gateway, agentId, settings.preferredModel));
   });
   ipcMain.handle("sessions:rename", async (_event, key: string, title: string) => {
-    await gateway.request("sessions.patch", { key, label: title, displayName: title });
+    await gateway.request("sessions.patch", { key, label: title });
   });
   ipcMain.handle("sessions:delete", async (_event, key: string) => {
     await gateway.request("sessions.reset", { key, reason: "reset" });
@@ -569,6 +563,7 @@ function registerIpc(): void {
   });
   ipcMain.handle("openclaw:orient", async (_event, paths: string[]) => orientOpenClaw(settings, paths));
   ipcMain.handle("files:resolve", (_event, paths: string[]) => fileInfoFromPaths(paths));
+  ipcMain.handle("voice:dictate", () => dictateWindows());
   ipcMain.handle("conversation:export", (_event, input) => exportConversation(input));
   ipcMain.handle("logs:tail", (_event, limit?: number) => logger.tail(limit ?? 400));
   ipcMain.handle("logs:open-folder", () => {
