@@ -75,6 +75,7 @@ export async function readOpenClawConfig(settings: AppSettings): Promise<Record<
 }
 
 export async function detectAuth(settings: AppSettings): Promise<Partial<AppSettings>> {
+  if (settings.authMode !== "auto") return {};
   const config = await readOpenClawConfig(settings);
   if (!config) {
     return {};
@@ -84,14 +85,18 @@ export async function detectAuth(settings: AppSettings): Promise<Partial<AppSett
   const mode = stringValue(auth.mode) ?? stringValue(gateway.authMode);
   const token = stringValue(auth.token) ?? stringValue(gateway.token);
   const password = stringValue(auth.password) ?? stringValue(gateway.password);
-  const port = numberValue(gateway.port) ?? settings.port;
-  const host = stringValue(gateway.host) ?? (gateway.bind === "loopback" ? "127.0.0.1" : settings.host);
+  const port = numberValue(gateway.port) ?? 18789;
+  const host = stringValue(gateway.host) ?? "127.0.0.1";
+  const gatewayUrl = `ws://${host}:${port}`;
+  if (settings.gatewayUrl !== "ws://127.0.0.1:18789" && settings.gatewayUrl !== gatewayUrl) {
+    return { token: undefined, password: undefined };
+  }
   return {
-    ...(mode === "token" || token ? { authMode: "token" as const, token } : {}),
-    ...(mode === "password" || password ? { authMode: "password" as const, password } : {}),
+    token: mode === "password" || mode === "none" ? undefined : token,
+    password: mode === "token" || mode === "none" ? undefined : password,
     host,
     port,
-    gatewayUrl: `ws://${host}:${port}`,
+    gatewayUrl,
   };
 }
 

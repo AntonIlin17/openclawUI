@@ -84,3 +84,11 @@ test("preserves tool errors and accepts plain text history", () => {
   assert.equal(messages[0].role, "tool");
   assert.equal(messages[1].content, "Choose another file.");
 });
+
+test("history restores attachment chips, including a file-only turn", () => {
+  const attachment = "<openclaw_desktop_attachments>\n- Pilot metrics.csv: /mnt/c/test/Pilot metrics.csv\n</openclaw_desktop_attachments>";
+  const [user, context] = normalizeHistory({ messages: [{ role: "user", content: attachment }] });
+  assert.equal(user.role, "user");
+  assert.deepEqual(user.attachments, [{ id: "history-0-attachment-0", name: "Pilot metrics.csv", wslPath: "/mnt/c/test/Pilot metrics.csv", type: "application/octet-stream" }]);
+  assert.equal(context.role, "thinking");
+});

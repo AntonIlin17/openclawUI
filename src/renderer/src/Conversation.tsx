@@ -90,17 +90,31 @@ export function ChatView(props: {
       setText("");
       setAttachments([]);
     } catch (error) {
-      setSendError(error instanceof Error ? error.message : String(error));
+      const message = error instanceof Error ? error.message : String(error);
+      setSendError(`${message} Your message is still here. Try again when connected.`);
     } finally {
       setSending(false);
     }
   }
-  async function attachFiles(paths?: string[]) {
-    if (!paths?.length) {
+  async function attachFiles(files: File[]) {
+    if (!files.length) {
       return;
     }
-    const resolved = await window.openclaw.resolveDroppedFiles(paths);
+    const resolved = await window.openclaw.resolveDroppedFiles(files);
     setAttachments((items) => [...items, ...resolved]);
+  }
+  async function dictate() {
+    setRecording(true);
+    setSendError(null);
+    try {
+      const speech = await window.openclaw.dictate();
+      if (speech) setText((draft) => `${draft.trimEnd()} ${speech}`.trimStart());
+      else setSendError("No speech detected. Try again when you’re ready to speak.");
+    } catch (error) {
+      setSendError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setRecording(false);
+    }
   }
   const canSend =
     props.connected &&
@@ -115,10 +129,7 @@ export function ChatView(props: {
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => {
           event.preventDefault();
-          const paths = [...event.dataTransfer.files]
-            .map((file) => file.path)
-            .filter(Boolean);
-          void attachFiles(paths).catch((error) => setSendError(String(error)));
+          void attachFiles([...event.dataTransfer.files]).catch((error) => setSendError(String(error)));
         }}
       >
         {!props.messages.length ? (
@@ -153,7 +164,7 @@ export function ChatView(props: {
         ) : null}
         {sendError ? (
           <p className="inline-error" role="alert">
-            {sendError} Your message is still here. Try again when connected.
+            {sendError}
           </p>
         ) : null}
         {attachments.length ? (
@@ -224,12 +235,12 @@ export function ChatView(props: {
             }
           />
           <button
-            disabled={
-              !window.SpeechRecognition && !window.webkitSpeechRecognition
-            }
+            type="button"
+            disabled={recording}
             className={recording ? "recording" : ""}
-            title="Voice input"
-            onClick={() => startVoice(setText, setRecording)}
+            title={recording ? "Listening…" : "Voice input"}
+            aria-label={recording ? "Listening…" : "Voice input"}
+            onClick={() => void dictate()}
           >
             <Mic size={18} />
           </button>
@@ -472,30 +483,4 @@ function stringifyToolValue(value: unknown): string {
   } catch {
     return String(value);
   }
-}
-function startVoice(
-  setText: React.Dispatch<React.SetStateAction<string>>,
-  setRecording: React.Dispatch<React.SetStateAction<boolean>>,
-) {
-  const Speech = window.SpeechRecognition ?? window.webkitSpeechRecognition;
-  if (!Speech) {
-    return;
-  }
-  const recognition = new Speech();
-  recognition.continuous = false;
-  recognition.interimResults = true;
-  recognition.onstart = () => setRecording(true);
-  recognition.onend = () => setRecording(false);
-  recognition.onresult = (event: {
-    results: ArrayLike<SpeechRecognitionResult>;
-  }) => {
-    const transcript = Array.from(event.results)
-      .map((result) => (result as SpeechRecognitionResult)[0]?.transcript ?? "")
-      .join("");
-    setText(
-      (previous) =>
-        `${previous}${previous && transcript ? " " : ""}${transcript}`,
-    );
-  };
-  recognition.start();
 }

@@ -159,7 +159,10 @@ export class GatewayClient extends EventEmitter {
       this.setStatus({ state: "error", detail: error instanceof Error ? error.message : String(error), activeRun: undefined });
       throw error;
     }
-    this.setStatus({ state: "running", detail: "Run accepted", activeRun: { ...activeRun, activity: "Run accepted" } });
+    const current = this.status.activeRun;
+    if (current?.runId === runId && current.activity === "Sending request") {
+      this.setStatus({ state: "running", detail: "Run accepted", activeRun: { ...current, activity: "Run accepted" } });
+    }
     return { runId };
   }
 
@@ -176,33 +179,32 @@ export class GatewayClient extends EventEmitter {
       activeRun: { ...activeRun, activity: "Cancelling run", cancelRequested: true },
     });
 
-    const params = { sessionKey: input.sessionKey, runId: input.runId, idempotencyKey: input.runId };
+    const params = { sessionKey: input.sessionKey, runId: input.runId };
     const methods = ["chat.abort", "chat.cancel"];
     for (const method of methods) {
       try {
-        await this.request(method, params, { timeoutMs: 10000 });
-        this.setStatus({
-          state: this.status.state === "streaming" ? "streaming" : "running",
-          detail: "Cancel requested",
-          activeRun: { ...activeRun, activity: "Cancel requested", cancelRequested: true },
-        });
+        const result = await this.request<{ aborted?: boolean }>(method, params, { timeoutMs: 10000 });
+        const pending = this.status.activeRun;
+        if (pending?.runId === input.runId) {
+          this.setStatus({ activeRun: { ...pending, cancelRequested: result?.aborted !== false } });
+        }
         return { ok: true, message: "Cancel requested" };
       } catch (error) {
         if (this.isUnsupportedRpc(error)) {
           continue;
         }
         const message = error instanceof Error ? error.message : String(error);
-        this.setStatus({ state: "error", detail: `Cancel failed: ${message}`, activeRun });
+        if (this.status.activeRun?.runId === input.runId) {
+          this.setStatus({ detail: `Cancel failed: ${message}`, activeRun: { ...activeRun, cancelRequested: false } });
+        }
         return { ok: false, message };
       }
     }
 
     const message = "Cancel not supported by Gateway";
-    this.setStatus({
-      state: this.status.state === "streaming" ? "streaming" : "running",
-      detail: message,
-      activeRun: { ...activeRun, activity: message, cancelRequested: false },
-    });
+    if (this.status.activeRun?.runId === input.runId) {
+      this.setStatus({ detail: message, activeRun: { ...activeRun, activity: message, cancelRequested: false } });
+    }
     return { ok: false, unsupported: true, message };
   }
 

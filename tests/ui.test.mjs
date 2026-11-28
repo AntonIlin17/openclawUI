@@ -129,6 +129,7 @@ async function renderer(viewport = { width: 1180, height: 780 }) {
     };
     window.__uiTest.stocks = stockState;
     window.openclaw = {
+      dictate: async () => "check the pilot metrics",
       getStockState: async () => structuredClone(stockState),
       saveStockSettings: async (input) => {
         if (window.__uiTest.stockSaveFailure)
@@ -764,6 +765,19 @@ test("conversation picker passes the current session and is disabled during a ru
         .getByRole("button", { name: "Use model", exact: true })
         .isDisabled(),
     );
+  } finally {
+    await f.close();
+  }
+});
+
+test("voice input appends one transcription to the current draft", async () => {
+  const f = await renderer();
+  try {
+    await f.page.getByRole("button", { name: "New conversation", exact: true }).first().click();
+    const draft = f.page.getByRole("textbox", { name: "Message your assistant" });
+    await draft.fill("Please");
+    await f.page.getByRole("button", { name: "Voice input" }).click();
+    await f.page.waitForFunction(() => document.querySelector("textarea")?.value === "Please check the pilot metrics");
   } finally {
     await f.close();
   }

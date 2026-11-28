@@ -64,9 +64,14 @@ export function normalizeHistory(raw: unknown): ChatMessage[] {
       continue;
     }
     if (message.role === "user") {
-      const { userText, thinkingText } = splitDesktopContext(text);
-      if (userText.trim())
-        result.push({ ...base, role: "user", content: userText });
+      const { userText, thinkingText, files } = splitDesktopContext(text);
+      if (userText || files.length)
+        result.push({
+          ...base,
+          role: "user",
+          content: userText,
+          ...(files.length ? { attachments: files.map((file, index) => ({ ...file, id: `${id}-attachment-${index}`, type: "application/octet-stream" })) } : {}),
+        });
       if (thinkingText)
         result.push({
           ...base,
